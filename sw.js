@@ -1,5 +1,5 @@
 // Offline cache for the app shell and libraries. Bump VERSION on every update.
-const VERSION = "mero-v2.3.1";
+const VERSION = "mero-v2.3.2";
 const SHELL = ["./", "index.html", "app.js", "config.js", "tpl.js", "jszip.min.js", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "maskable-512.png", "apple-touch-icon.png"];
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
