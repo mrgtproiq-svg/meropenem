@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function uref() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function cref() { return /databases/$(db)/documents/config/app; }
+    function hasMe() { return signedIn() && exists(uref()); }
+    function me() { return get(uref()).data; }
+    function cfg() { return get(cref()).data; }
+    function isAdmin() {
+      return hasMe() && me().role == 'admin' && me().active == true && cfg().adminUid == request.auth.uid;
+    }
+    function ok() {
+      return hasMe() && me().active == true
+        && (isAdmin() || (me().role in ['supervisor', 'pharmacist'] && cfg().accountsEnabled == true));
+    }
+    function inScope(d) {
+      return isAdmin() || (ok() && d.hospitalId == me().hospitalId
+        && (me().role == 'supervisor' || d.ward == me().ward));
+    }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function num(v, min, max) { return v is number && v >= min && v <= max; }
+    function hospExists(hid) { return exists(/databases/$(db)/documents/hospitals/$(hid)); }
+
+    function validCfg(d) {
+      return d.keys().hasOnly(['adminUid', 'accountsEnabled', 'createdAt'])
+        && d.keys().hasAll(['adminUid', 'accountsEnabled'])
+        && d.adminUid is string && d.accountsEnabled is bool;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'username', 'role', 'hospitalId', 'ward', 'active', 'createdAt'])
+        && d.keys().hasAll(['name', 'username', 'role', 'hospitalId', 'ward', 'active'])
+        && str(d.name, 1, 100) && d.username is string && d.username.matches('^[a-z0-9._-]{3,30}$')
+        && str(d.hospitalId, 0, 64) && str(d.ward, 0, 100) && d.active is bool;
+    }
+    function validStaff(d) {
+      return validProfile(d) && d.role in ['supervisor', 'pharmacist']
+        && d.hospitalId.size() > 0 && hospExists(d.hospitalId)
+        && (d.role == 'supervisor' || d.ward.size() > 0);
+    }
+    function validEntry(d, id) {
+      return d.keys().hasOnly(['id', 'month', 'hospitalId', 'ward', 'createdBy', 'createdAt', 'updatedAt',
+                               'name', 'gender', 'age', 'dx', 'dose', 'freq', 'days', 'q1', 'q5', 'cs'])
+        && d.keys().hasAll(['id', 'month', 'hospitalId', 'ward', 'createdBy', 'createdAt', 'updatedAt',
+                            'name', 'gender', 'age', 'dx', 'dose', 'freq', 'days', 'q1', 'q5', 'cs'])
+        && d.id == id
+        && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && str(d.hospitalId, 1, 64) && str(d.ward, 0, 100) && d.createdBy is string
+        && d.createdAt is number && d.updatedAt is number
+        && str(d.name, 1, 150) && str(d.dx, 1, 300)
+        && d.gender in ['ذكر', 'أنثى'] && d.cs in ['نعم', 'لا']
+        && d.dose in ['500', '1000'] && d.freq in ['1', '2', '3']
+        && num(d.age, 0, 150) && num(d.days, 0, 1000)
+        && num(d.q1, 0, 5000) && num(d.q5, 0, 5000)
+        && hospExists(d.hospitalId);
+    }
+
+    match /config/app {
+      allow read: if true;
+      allow create: if signedIn()
+        && !exists(cref())
+        && validCfg(request.resource.data)
+        && request.resource.data.adminUid == request.auth.uid
+        && getAfter(uref()).data.role == 'admin';
+      allow update: if isAdmin()
+        && validCfg(request.resource.data)
+        && request.resource.data.adminUid == resource.data.adminUid;
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if (isAdmin() && validStaff(request.resource.data))
+        || (signedIn() && request.auth.uid == uid
+            && !exists(cref())
+            && getAfter(cref()).data.adminUid == uid
+            && validProfile(request.resource.data)
+            && request.resource.data.role == 'admin'
+            && request.resource.data.active == true);
+      allow update: if isAdmin() && uid != request.auth.uid
+        && resource.data.role != 'admin'
+        && validStaff(request.resource.data)
+        && request.resource.data.username == resource.data.username;
+      allow delete: if isAdmin() && uid != request.auth.uid && resource.data.role != 'admin';
+    }
+
+    match /hospitals/{hid} {
+      allow read: if ok();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'dept', 'wards'])
+        && str(request.resource.data.name, 1, 150)
+        && str(request.resource.data.dept, 1, 150)
+        && request.resource.data.wards is list && request.resource.data.wards.size() <= 100;
+      allow delete: if isAdmin();
+    }
+
+    match /entries/{id} {
+      allow read: if inScope(resource.data);
+      allow create: if validEntry(request.resource.data, id)
+        && inScope(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if validEntry(request.resource.data, id)
+        && inScope(resource.data) && inScope(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if inScope(resource.data);
+    }
+  }
+}
