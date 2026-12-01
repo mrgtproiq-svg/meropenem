@@ -16,23 +16,30 @@ const S = {
   hospitals: [], users: [], entries: [],
   month: "", wardF: "", hospF: "", q: "",
   editId: null, manualQ: false,
-  form: { gender: "", dose: "1000", freq: "3", cs: "لا" },
+  form: { gender: "", dose: "1000", freq: "3", cs: "لا", chgDose: "500", chgFreq: "3" }, chgOn: false, warnF: false,
   pending: false, settingUp: false, entered: false, dataKey: "",
 };
 
 /* ---------------- UI helpers ---------------- */
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
-function confirmSheet(title, desc, yes = "تأكيد", danger = false) {
+function confirmSheet(title, desc, yes = "تأكيد", danger = false, no = "تراجع") {
   return new Promise(res => {
-    $("shT").textContent = title; $("shD").textContent = desc || ""; $("shYes").textContent = yes;
+    $("shT").textContent = title; $("shD").textContent = desc || ""; $("shYes").textContent = yes; $("shNo").textContent = no;
     $("shYes").className = "btn pri"; $("shYes").style.background = danger ? "var(--bad)" : "";
-    show("sheet");
+    show("sheet"); $("toast").classList.remove("on");
     const done = v => { show("sheet", false); $("shYes").onclick = $("shNo").onclick = null; res(v); };
     $("shYes").onclick = () => done(true); $("shNo").onclick = () => done(false);
   });
 }
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("shNo").click(); };
-function screen(id) { ["splash","login","setup","blocked","app"].forEach(s => show(s, s === id)); }
+const T0 = Date.now();
+function screen(id) {
+  const wait = 1400 - (Date.now() - T0);
+  if (id !== "splash" && wait > 0 && !screen.shown) { clearTimeout(screen.t); screen.t = setTimeout(() => screen(id), wait); return; }
+  if (id !== "splash") screen.shown = true;
+  ["splash","login","setup","blocked","app"].forEach(s => show(s, s === id));
+  if (id === "app") renderAll();
+}
 function setSync() {
   const el = $("sync"); if (S.mode === "local") { el.className = "sync"; el.lastChild.textContent = "على الجهاز"; return; }
   const on = navigator.onLine;
@@ -41,10 +48,34 @@ function setSync() {
 }
 addEventListener("online", setSync); addEventListener("offline", setSync);
 
+/* ---------------- clinical helpers ---------------- */
+const norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim().toLowerCase();
+function autoQ(days, dose, freq, chg) {
+  const o = { q1: 0, q5: 0 }, add = (dz, n) => { if (dz === "1000") o.q1 += n; else o.q5 += n; };
+  days = +days || 0; freq = +freq || 0;
+  if (chg && chg.day > 0 && chg.day < days) { add(dose, chg.day * freq); add(chg.dose, (days - chg.day) * (+chg.freq || 0)); }
+  else add(dose, days * freq);
+  return o;
+}
+const qTxt = o => [o.q1 ? o.q1 + " × 1g" : "", o.q5 ? o.q5 + " × 500mg" : ""].filter(Boolean).join(" + ") || "0";
+function checks(e) {
+  const w = [];
+  if (!(e.age >= 1 && e.age <= 100)) w.push("العمر " + e.age + "؟");
+  if (e.days > 60) w.push("الرقود " + e.days + " يوم؟");
+  if (!(e.q1 || 0) && !(e.q5 || 0)) w.push("الكمية صفر");
+  else { const a = autoQ(e.days, e.dose, e.freq, e.chg); if (a.q1 !== (e.q1 || 0) || a.q5 !== (e.q5 || 0)) w.push("كمية معدّلة (" + qTxt(e) + ") تختلف عن المحسوبة (" + qTxt(a) + ")"); }
+  if (e.dose === "500" && e.freq === "1" && !e.chg) w.push("500mg مرة واحدة يومياً غير معتادة");
+  return w;
+}
+function dupOf(e) { const n = norm(e.name); return S.entries.find(x => x.id !== e.id && x.month === e.month && norm(x.name) === n && (x.hospitalId || "") === (e.hospitalId || "")); }
+const nextMonth = m => { let y = +m.slice(0, 4), mo = +m.slice(5) + 1; if (mo > 12) { mo = 1; y++; } return y + "-" + String(mo).padStart(2, "0"); };
+const prevMonth = m => { let y = +m.slice(0, 4), mo = +m.slice(5) - 1; if (mo < 1) { mo = 12; y--; } return y + "-" + String(mo).padStart(2, "0"); };
+const allEntries = () => S.mode === "local" ? local.data.entries : S.entries;
+
 /* ---------------- month selectors ---------------- */
 (() => {
   const now = new Date(), y = now.getFullYear();
-  $("mSel").innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${i + 1} · ${m}</option>`).join("");
+  $("mSel").innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("");
   $("ySel").innerHTML = [y - 1, y, y + 1].map(v => `<option>${v}</option>`).join("");
   $("mSel").value = String(now.getMonth() + 1); $("ySel").value = String(y);
   S.month = y + "-" + String(now.getMonth() + 1).padStart(2, "0");
@@ -53,9 +84,12 @@ addEventListener("online", setSync); addEventListener("offline", setSync);
 })();
 
 /* ---------------- tabs ---------------- */
-document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+document.querySelectorAll(".tabs button,#deskTabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+document.body.dataset.tab = "vEntry";
 function tab(id) {
-  ["vEntry","vList","vAdmin","vMe"].forEach(v => show(v, v === id));
+  if (id === "vList" && matchMedia("(min-width:1100px)").matches) id = "vEntry";
+  ["vEntry","vList","vAdmin","vMe"].forEach(v => show(v, v === id)); document.body.dataset.tab = id;
+  document.querySelectorAll("#deskTabs button").forEach(b => { if (b.dataset.tab === id || (id === "vList" && b.dataset.tab === "vEntry")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   document.querySelectorAll(".tabs button").forEach(b => { if (b.dataset.tab === id) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   scrollTo(0, 0);
 }
@@ -81,12 +115,12 @@ const store = {
   unsubE: null,
   async start() {
     if (S.mode === "local") {
-      local.load();
+      local.load(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
       S.profile = { role: "local", name: "", hospitalId: "local" };
       S.hospitals = [{ id: "local", name: local.data.settings.hosp, dept: local.data.settings.dept, wards: [] }];
       this.watchMonth(); enterApp(); return;
     }
-    try { await cloudInit(); } catch (e) { console.error(e); $("splash").textContent = "تعذّر تحميل النظام. يحتاج التشغيل الأول اتصالاً بالإنترنت."; }
+    try { await cloudInit(); } catch (e) { console.error(e); $("splashMsg").textContent = "تعذّر تحميل النظام. يحتاج التشغيل الأول اتصالاً بالإنترنت."; }
   },
   watchMonth() {
     if (S.mode === "local") { S.entries = local.data.entries.filter(e => e.month === S.month); return; }
@@ -143,7 +177,7 @@ async function cloudInit() {
     stopData();
     if (!user) { S.profile = null; S.entered = false; screen("login"); return; }
     store.unsubP = fs.onSnapshot(fs.doc(db, "users", user.uid), snap => {
-      if (!snap.exists() && snap.metadata.fromCache) { if (!S.entered) { $("splash").textContent = "بانتظار الاتصال لتحميل الحساب…"; screen("splash"); } return; }
+      if (!snap.exists() && snap.metadata.fromCache) { if (!S.entered) { $("splashMsg").textContent = "بانتظار الاتصال لتحميل الحساب…"; screen("splash"); } return; }
       S.profile = snap.exists() ? snap.data() : { missing: true };
       gate();
     }, e => { if (e.code === "unavailable" || !S.uid) return; S.profile = { missing: true }; gate(); });
@@ -225,7 +259,7 @@ $("outBtn").onclick = logout; $("bOut").onclick = () => fb.auth.signOut(fb.au);
 function enterApp() {
   const p = P();
   screen("app");
-  $("tabAdmin").hidden = p.role !== "admin";
+  $("tabAdmin").hidden = p.role !== "admin"; $("dTabAdmin").hidden = p.role !== "admin"; tab(document.body.dataset.tab || "vEntry");
   show("outBtn", S.mode === "cloud"); show("pwCard", S.mode === "cloud"); show("localSet", S.mode === "local");
   fillPlace(); paintSeg(); recalc(true); renderAll(); setSync(); paintMonth();
 }
@@ -264,16 +298,32 @@ $("fHosp").onchange = () => fillWard();
 
 /* ---------------- form ---------------- */
 function paintSeg() { document.querySelectorAll("#frm .seg").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === S.form[g.dataset.k])))); }
-document.querySelectorAll("#frm .seg").forEach(g => g.onclick = e => { const b = e.target.closest("button"); if (!b) return; S.form[g.dataset.k] = b.dataset.v; paintSeg(); g.classList.remove("bad"); if (g.dataset.k === "dose") { S.manualQ = false; recalc(true); } else if (g.dataset.k === "freq") recalc(); });
+document.querySelectorAll("#frm .seg").forEach(g => g.onclick = e => { const b = e.target.closest("button"); if (!b) return; S.form[g.dataset.k] = b.dataset.v; paintSeg(); g.classList.remove("bad"); if (g.dataset.k === "dose") { S.manualQ = false; recalc(true); } else if (["freq","chgDose","chgFreq"].includes(g.dataset.k)) recalc(); });
 function recalc(force) {
-  const d = parseInt($("fDays").value, 10), f = parseInt(S.form.freq, 10), tot = d > 0 ? d * f : 0;
-  if (!S.manualQ || force) { if (S.form.dose === "1000") { $("fQ1").value = tot || ""; $("fQ5").value = ""; } else { $("fQ5").value = tot || ""; $("fQ1").value = ""; } }
+  const d = parseInt($("fDays").value, 10) || 0, chg = curChg();
+  if (!S.manualQ || force) { const a = autoQ(d, S.form.dose, S.form.freq, chg); $("fQ1").value = a.q1 || ""; $("fQ5").value = a.q5 || ""; }
   const q1 = +$("fQ1").value || 0, q5 = +$("fQ5").value || 0;
   if (q1 && q5) { $("cBig").textContent = q1 + " + " + q5; $("cUnit").textContent = "فيال 1g + فيال 500mg"; }
   else if (q5) { $("cBig").textContent = q5; $("cUnit").textContent = "فيال 500mg"; }
   else { $("cBig").textContent = q1; $("cUnit").textContent = "فيال 1g"; }
-  $("cLbl").innerHTML = S.manualQ ? 'كمية معدّلة يدوياً · <a href="#" id="cReset" style="color:inherit">إرجاع للحساب التلقائي</a>' : "التكرار × أيام الرقود";
+  $("cLbl").innerHTML = S.manualQ ? 'كمية معدّلة يدوياً · <a href="#" id="cReset" style="color:inherit">إرجاع للحساب التلقائي</a>'
+    : chg && chg.day < d ? esc(chg.day + " يوم " + (S.form.dose === "1000" ? "1g" : "500mg") + " ×" + S.form.freq + " ثم " + (d - chg.day) + " يوم " + (chg.dose === "1000" ? "1g" : "500mg") + " ×" + chg.freq)
+    : (d ? S.form.freq + " × " + d + " يوم" : "التكرار × أيام الرقود");
+  document.querySelectorAll("#dChips button").forEach(b => b.setAttribute("aria-pressed", String(+b.textContent === d)));
 }
+function curChg() { const day = parseInt($("fChgDay").value, 10); return S.chgOn && day > 0 ? { day, dose: S.form.chgDose, freq: S.form.chgFreq } : null; }
+function setChg(on, c) {
+  S.chgOn = on; show("chgBox", on); show("chgTog", !on);
+  if (c) { $("fChgDay").value = c.day; S.form.chgDose = c.dose; S.form.chgFreq = c.freq; }
+  else if (on && !$("fChgDay").value) { const d = parseInt($("fDays").value, 10) || 0; $("fChgDay").value = d > 1 ? Math.floor(d / 2) : 1; S.form.chgDose = S.form.dose === "1000" ? "500" : "1000"; S.form.chgFreq = S.form.freq; }
+  if (!on) $("fChgDay").value = "";
+  paintSeg(); recalc();
+}
+$("chgTog").onclick = () => { S.manualQ = false; setChg(true); };
+$("chgDel").onclick = () => { S.manualQ = false; setChg(false); };
+$("fChgDay").oninput = () => recalc();
+$("cMinus").onclick = () => { $("fChgDay").value = Math.max(1, (parseInt($("fChgDay").value, 10) || 1) - 1); recalc(); };
+$("cPlus").onclick = () => { $("fChgDay").value = (parseInt($("fChgDay").value, 10) || 0) + 1; recalc(); };
 $("cLbl").onclick = e => { if (e.target.id !== "cReset") return; e.preventDefault(); S.manualQ = false; recalc(true); };
 $("fDays").oninput = () => recalc();
 $("dMinus").onclick = () => { $("fDays").value = Math.max(1, (parseInt($("fDays").value, 10) || 1) - 1); recalc(); };
@@ -283,6 +333,7 @@ function resetForm() {
   S.editId = null; S.manualQ = false;
   ["fName","fAge","fDx","fQ1","fQ5"].forEach(i => $(i).value = "");
   S.form.gender = ""; S.form.cs = "لا"; // dose, freq & days kept for speed
+  S.chgOn = false; $("fChgDay").value = ""; show("chgBox", false); show("chgTog");
   paintSeg(); recalc(true); $("fErr").textContent = ""; show("editBanner", false); paintMonth();
 }
 $("cancelEdit").onclick = resetForm;
@@ -290,7 +341,7 @@ const ORDER = ["fName", "fAge", "fDx", "fDays"];
 $("frm").addEventListener("keydown", e => { if (e.key !== "Enter") return; const i = ORDER.indexOf(e.target.id);
   if (i > -1 && i < ORDER.length - 1) { e.preventDefault(); $(ORDER[i + 1]).focus(); } else if (i === ORDER.length - 1) { e.preventDefault(); e.target.blur(); } });
 addEventListener("focusin", e => { if (e.target.matches && e.target.matches("input.in,textarea.in")) document.body.classList.add("kb"); });
-addEventListener("focusout", () => document.body.classList.remove("kb"));
+addEventListener("focusout", () => setTimeout(() => { const el = document.activeElement; if (!(el && el.matches && el.matches("input.in,textarea.in"))) document.body.classList.remove("kb"); }, 250));
 $("dChips").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("fDays").value = b.textContent; $("fDays").removeAttribute("aria-invalid"); recalc(); };
 ["fName","fAge","fDx","fDays"].forEach(i => $(i).addEventListener("input", () => $(i).removeAttribute("aria-invalid")));
 function monthLabel() { return MONTHS[+S.month.slice(5) - 1] + " " + S.month.slice(0, 4); }
@@ -300,7 +351,7 @@ function paintMonth() {
   $("mWarn").hidden = S.month === cur || !!S.editId;
   $("mWarn").textContent = "تنبيه: الحالات الجديدة ستُسجَّل في شهر " + monthLabel() + " وليس الشهر الحالي.";
 }
-$("frm").onsubmit = ev => {
+$("frm").onsubmit = async ev => {
   ev.preventDefault();
   const p = P(), name = $("fName").value.trim(), age = $("fAge").value.trim(), dx = $("fDx").value.trim(), days = $("fDays").value.trim();
   const miss = [], bad = [];
@@ -313,7 +364,7 @@ $("frm").onsubmit = ev => {
     if (!hospitalId) miss.push("المستشفى");
   }
   if (miss.length) {
-    const msg = "يرجى إكمال: " + miss.join("، "); $("fErr").textContent = msg; toast(msg);
+    const msg = "يرجى إكمال: " + miss.join("، "); $("fErr").textContent = msg; toast("يرجى إكمال " + miss.length + (miss.length === 1 ? " حقل" : " حقول"));
     bad.forEach(id => id === "gender" ? document.querySelector('.seg[data-k=gender]').classList.add("bad") : $(id).setAttribute("aria-invalid", "true"));
     const first = bad[0]; const el = first === "gender" ? document.querySelector('.seg[data-k=gender]') : $(first);
     if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); if (first !== "gender") el.focus({ preventScroll: true }); }
@@ -326,7 +377,12 @@ $("frm").onsubmit = ev => {
     name, gender: S.form.gender, age: +age, dx, dose: S.form.dose, freq: S.form.freq, days: +days,
     q1: +$("fQ1").value || 0, q5: +$("fQ5").value || 0, cs: S.form.cs,
   };
+  const chg = curChg(); if (chg && chg.day < rec.days) rec.chg = chg;
   const wasEdit = !!S.editId;
+  const dup = dupOf(rec);
+  if (dup && !wasEdit && !(await confirmSheet("المريض «" + dup.name + "» مسجّل مسبقاً هذا الشهر", dup.age + " سنة · " + dup.dx + " · " + dup.days + " يوم · " + qTxt(dup), "حفظ كحالة جديدة", false, "رجوع"))) return;
+  const w = checks(rec);
+  if (w.length && !(await confirmSheet("تحقّق قبل الحفظ", w.join(" · "), "حفظ رغم ذلك", false, "تصحيح"))) return;
   if (!store.save(rec)) return;
   resetForm(); toast(wasEdit ? "تم حفظ التعديل" : "تم حفظ: " + name + (S.mode === "cloud" && !navigator.onLine ? " (يُرفع عند عودة الاتصال)" : ""));
   if (wasEdit) tab("vList"); else $("fName").focus();
@@ -336,7 +392,9 @@ function editEntry(id) {
   S.editId = id; $("fName").value = x.name || ""; $("fAge").value = x.age ?? ""; $("fDx").value = x.dx || ""; $("fDays").value = x.days ?? "";
   Object.assign(S.form, { gender: x.gender, dose: x.dose, freq: x.freq, cs: x.cs }); paintSeg();
   if (S.mode === "cloud" && P().role !== "pharmacist") { if (P().role === "admin") $("fHosp").value = x.hospitalId; fillWard(x.ward); }
-  $("fQ1").value = x.q1 || ""; $("fQ5").value = x.q5 || ""; S.manualQ = true; recalc();
+  S.chgOn = !!x.chg; show("chgBox", !!x.chg); show("chgTog", !x.chg); $("fChgDay").value = x.chg ? x.chg.day : ""; if (x.chg) { S.form.chgDose = x.chg.dose; S.form.chgFreq = x.chg.freq; } paintSeg();
+  const a = autoQ(x.days, x.dose, x.freq, x.chg); S.manualQ = a.q1 !== (x.q1 || 0) || a.q5 !== (x.q5 || 0);
+  $("fQ1").value = x.q1 || ""; $("fQ5").value = x.q5 || ""; recalc();
   show("editBanner"); paintMonth(); tab("vEntry");
 }
 
@@ -351,7 +409,17 @@ $("lHosp").onchange = () => { S.hospF = $("lHosp").value; S.wardF = ""; renderLi
 $("q").oninput = () => { S.q = $("q").value.trim(); renderList(); };
 function renderList() {
   const p = P(), all = scoped();
-  const shown = S.q ? all.filter(e => (e.name || "").includes(S.q) || (e.dx || "").toLowerCase().includes(S.q.toLowerCase())) : all;
+  const warnOf = e => { const w = checks(e); if (dupOf(e)) w.unshift("مكرر؟"); return w; };
+  const W = new Map(all.map(e => [e.id, warnOf(e)])); const nW = all.filter(e => W.get(e.id).length).length;
+  if (!nW) S.warnF = false;
+  $("reviewBtn").hidden = !nW; $("reviewBtn").setAttribute("aria-pressed", String(S.warnF));
+  $("reviewBtn").textContent = S.warnF ? "عرض كل الحالات (" + all.length + ")" : "⚠ مراجعة قبل الإرسال: " + (nW === 1 ? "حالة واحدة تحتاج تدقيق" : nW + (nW <= 10 ? " حالات" : " حالة") + " تحتاج تدقيق");
+  const qn = norm(S.q);
+  let shown = S.warnF ? all.filter(e => W.get(e.id).length) : all;
+  if (qn) shown = shown.filter(e => norm(e.name).includes(qn) || norm(e.dx).includes(qn));
+  if (S.mode === "local") { const lb = local.data.lastBackup, days = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
+    const need = local.data.entries.length >= 3 && (days == null || days >= 7);
+    show("bkWarn", need); if (need) $("bkWarn").textContent = (days == null ? "لم تُحفظ أي نسخة احتياطية بعد" : "آخر نسخة احتياطية قبل " + days + " يوم") + " — احفظ نسخة من تبويب «حسابي»."; }
   $("sN").textContent = all.length;
   $("s1").textContent = all.reduce((s, e) => s + (+e.q1 || 0), 0);
   $("s5").textContent = all.reduce((s, e) => s + (+e.q5 || 0), 0);
@@ -370,16 +438,47 @@ function renderList() {
     const place = [showH ? hospById(e.hospitalId)?.name : "", multi ? e.ward : ""].filter(Boolean).join(" · ");
     return `<div class="ent"><div class="n">${i + 1}</div><div class="m" data-ed="${esc(e.id)}"><div class="t">${esc(e.name)}</div>
       <div class="d">${esc(e.gender)} · ${esc(e.age)} سنة · ${esc(e.dx)}${place ? " · " + esc(place) : ""}</div>
-      <div class="tags"><span class="tag" dir="ltr">${e.dose === "1000" ? "1 g" : "500 mg"}</span><span class="tag" dir="ltr">1×${esc(e.freq)}</span><span class="tag">${esc(e.days)} يوم</span><span class="tag v" dir="ltr">${esc(q)}</span>${e.cs === "نعم" ? '<span class="tag">فحص حساسية ✓</span>' : ""}</div></div>
-      <div class="a"><button type="button" data-ed="${esc(e.id)}" aria-label="تعديل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+      <div class="tags"><span class="tag" dir="ltr">${e.dose === "1000" ? "1 g" : "500 mg"}</span><span class="tag" dir="ltr">1×${esc(e.freq)}</span><span class="tag">${esc(e.days)} يوم</span>${e.cs === "نعم" ? '<span class="tag">فحص حساسية ✓</span>' : ""}${e.chg ? '<span class="tag">تغيّرت الجرعة يوم ' + esc(e.chg.day) + '</span>' : ""}${W.get(e.id).map(t => '<span class="tag w">' + esc(t) + '</span>').join("")}</div></div>
+      <div class="qty">${e.q1 && e.q5 ? `<b>${e.q1}+${e.q5}</b><span dir="ltr">1g+500mg</span>` : e.q5 ? `<b>${e.q5}</b><span dir="ltr">500mg</span>` : `<b>${e.q1 || 0}</b><span dir="ltr">1g</span>`}</div>
+      <div class="a">      <button type="button" data-co="${esc(e.id)}" aria-label="ترحيل للشهر التالي" title="ترحيل للشهر التالي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12H6M11 7l-5 5 5 5"/></svg></button>
       <button type="button" data-del="${esc(e.id)}" aria-label="حذف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button></div></div>`;
-  }).join("") : `<div class="empty">${S.q ? "لا توجد نتائج مطابقة." : "لا توجد حالات مسجّلة لهذا الشهر. أضف أول حالة من تبويب «إدخال»."}</div>`;
-  const dx = [...new Set(S.entries.map(e => e.dx).filter(Boolean))].slice(-80);
-  $("dxList").innerHTML = dx.map(d => `<option value="${esc(d)}">`).join("");
+  }).join("") : (S.q ? `<div class="empty">لا توجد نتائج مطابقة.</div>` : `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>لا توجد حالات مسجّلة لشهر ${esc(monthLabel())}.<br><button type="button" class="btn sec" data-go="vEntry">إضافة أول حالة</button></div>`);
+  renderDx();
 }
+const DX_SEED = ["Sepsis", "Intra-abdominal infection", "Peritonitis", "Perforated viscus", "Diabetic foot", "Post-op wound infection"];
+function renderDx() {
+  const cnt = new Map(); allEntries().forEach(e => { if (e.dx) cnt.set(e.dx, (cnt.get(e.dx) || 0) + 1); });
+  const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const top = [...new Set(ranked.concat(DX_SEED))].slice(0, 6);
+  $("dxChips").innerHTML = top.map(d => `<button type="button" dir="auto">${esc(d)}</button>`).join("");
+  $("dxList").innerHTML = ranked.slice(0, 100).map(d => `<option value="${esc(d)}">`).join("");
+}
+$("dxChips").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("fDx").value = b.textContent; $("fDx").removeAttribute("aria-invalid"); };
+$("reviewBtn").onclick = () => { S.warnF = !S.warnF; renderList(); };
+function carryOver(id) {
+  const x = S.entries.find(e => e.id === id); if (!x) return;
+  const nm = nextMonth(x.month); resetForm();
+  $("ySel").value = nm.slice(0, 4); if (![...$("ySel").options].some(o => o.value === nm.slice(0, 4))) $("ySel").add(new Option(nm.slice(0, 4)));
+  $("ySel").value = nm.slice(0, 4); $("mSel").value = String(+nm.slice(5)); $("mSel").onchange();
+  $("fName").value = x.name; $("fAge").value = x.age; $("fDx").value = x.dx;
+  Object.assign(S.form, { gender: x.gender, dose: x.chg ? x.chg.dose : x.dose, freq: x.chg ? x.chg.freq : x.freq, cs: x.cs });
+  if (S.mode === "cloud" && P().role !== "pharmacist") { if (P().role === "admin") $("fHosp").value = x.hospitalId; fillWard(x.ward); }
+  $("fDays").value = ""; paintSeg(); recalc(true); tab("vEntry");
+  toast("تم نقل بيانات " + x.name + " إلى " + monthLabel() + " — أدخل أيام الرقود لهذا الشهر"); $("fDays").focus();
+}
+$("fName").addEventListener("blur", async () => {
+  const n = norm($("fName").value); if (!n || S.editId || S.mode !== "local") return;
+  const pm = prevMonth(S.month), hit = local.data.entries.find(e => e.month === pm && norm(e.name) === n);
+  if (!hit || $("fAge").value || $("fDx").value) return;
+  if (await confirmSheet("«" + hit.name + "» مسجّل في " + MONTHS[+pm.slice(5) - 1], "ملء بياناته (العمر، التشخيص، الجرعة) لمتابعة العلاج هذا الشهر؟", "ملء البيانات", false, "لا")) {
+    $("fAge").value = hit.age; $("fDx").value = hit.dx; Object.assign(S.form, { gender: hit.gender, dose: hit.chg ? hit.chg.dose : hit.dose, freq: hit.chg ? hit.chg.freq : hit.freq, cs: hit.cs }); paintSeg(); recalc(true); $("fDays").focus(); }
+});
 $("wardFilters").onclick = e => { const b = e.target.closest("[data-w]"); if (!b) return; S.wardF = b.dataset.w; renderList(); };
 $("list").onclick = async e => {
   const ed = e.target.closest("[data-ed]"), dl = e.target.closest("[data-del]");
+  const go = e.target.closest("[data-go]"); if (go) { tab(go.dataset.go); $("fName").focus(); return; }
+  const co = e.target.closest("[data-co]");
+  if (co) { carryOver(co.dataset.co); return; }
   if (ed) editEntry(ed.dataset.ed);
   if (dl) { const x = S.entries.find(v => v.id === dl.dataset.del); if (!x) return;
     if (await confirmSheet("حذف " + (x.name || "الحالة") + "؟", "لا يمكن التراجع عن الحذف.", "حذف", true)) { store.remove(x.id); if (S.editId === x.id) resetForm(); toast("تم حذف الحالة"); } }
@@ -420,10 +519,9 @@ async function saveFile(name, blob, share) {
     return;
   }
   const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
-  const wantShare = share || navigator.standalone === true;
-  if (wantShare && navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file] }); pendingShare = null; }
-    catch (e) { if (e.name === "NotAllowedError") { pendingShare = file; toast("الملف جاهز — اضغط «مشاركة» مرة ثانية"); show("shareBtn"); } else if (e.name !== "AbortError") toast("تعذّرت المشاركة"); }
+    catch (e) { if (e.name === "NotAllowedError") { pendingShare = file; toast("الملف جاهز — اضغط «مشاركة الموقف» مرة ثانية"); } else if (e.name !== "AbortError") toast("تعذّرت المشاركة"); }
     return;
   }
   const url = URL.createObjectURL(blob), a = document.createElement("a");
@@ -431,12 +529,17 @@ async function saveFile(name, blob, share) {
   setTimeout(() => URL.revokeObjectURL(url), 30000); toast("تم حفظ الملف في مجلد التنزيلات");
 }
 async function doExport(share) {
-  const l = scoped(); if (!l.length) { toast("لا توجد حالات للتصدير"); return; }
+  if (share && pendingShare) { const f = pendingShare; pendingShare = null; navigator.share({ files: [f] }).catch(e => { if (e.name !== "AbortError") toast("تعذّرت المشاركة"); }); return; }
+  S.warnF = false; const l = scoped(); if (!l.length) { toast("لا توجد حالات للتصدير"); return; }
+  const nW = l.filter(e => checks(e).length || dupOf(e)).length;
+  if (nW && !(await confirmSheet((nW === 1 ? "توجد حالة واحدة تحتاج تدقيق" : "توجد " + nW + (nW <= 10 ? " حالات" : " حالة") + " تحتاج تدقيق"), "يُفضّل مراجعتها قبل الإرسال. الحالات معلّمة بالأصفر في السجل.", "تصدير على أي حال", false, "مراجعة"))) { S.warnF = true; renderList(); return; }
   try { await saveFile(exportName(), await buildXlsx(l), share); } catch (e) { console.error(e); toast("صار خطأ بتجهيز الملف"); }
 }
-$("expBtn").onclick = () => doExport(false);
-$("shareBtn").onclick = () => { if (pendingShare) { const f = pendingShare; navigator.share({ files: [f] }).then(() => { pendingShare = null; }).catch(e => { if (e.name !== "AbortError") toast("تعذّرت المشاركة"); }); return; } doExport(true); };
-$("shareBtn").hidden = !(navigator.canShare && !(window.claude && claude.use) && (() => { try { return navigator.canShare({ files: [new File(["x"], "t.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })] }); } catch (e) { return false; } })());
+const CAN_SHARE = !!(navigator.canShare && !(window.claude && claude.use) && matchMedia("(pointer:coarse)").matches && (() => { try { return navigator.canShare({ files: [new File(["x"], "t.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })] }); } catch (e) { return false; } })());
+$("expBtn").textContent = CAN_SHARE ? "مشاركة الموقف" : "تصدير Excel";
+$("shareBtn").textContent = "حفظ فقط"; $("shareBtn").hidden = !CAN_SHARE;
+$("expBtn").onclick = () => doExport(CAN_SHARE);
+$("shareBtn").onclick = () => doExport(false);
 
 /* ---------------- admin ---------------- */
 function renderAdmin() {
@@ -508,14 +611,15 @@ function renderMe() {
     ? `<h2>وضع الاستخدام الشخصي</h2><div class="note" style="margin:0">البيانات محفوظة على هذا الجهاز فقط. احفظ نسخة احتياطية بين فترة وفترة.</div>`
     : `<h2>${esc(p.name)} <span class="badge ${esc(p.role)}">${esc(ROLE[p.role] || "")}</span></h2><div class="note" style="margin:0" dir="auto">${esc(p.username)}${p.role !== "admin" ? " · " + esc(hospById(p.hospitalId)?.name || "") : ""}${p.role === "pharmacist" ? " · " + esc(p.ward) : ""}</div>`;
   if (S.mode === "local") { $("sDept").value = local.data.settings.dept; $("sHosp").value = local.data.settings.hosp; }
-  $("bkNote").textContent = S.mode === "local" ? "تحفظ كل الحالات بملف تكدر ترجعه بأي جهاز." : "تحفظ حالات الشهر المعروض بملف. البيانات أصلاً محفوظة بالسيرفر.";
+  const lb = local.data.lastBackup;
+  $("bkNote").textContent = S.mode === "local" ? "تحفظ كل الحالات بملف يمكن استرجاعه على أي جهاز. " + (lb ? "آخر نسخة: " + new Date(lb).toLocaleDateString("ar-IQ") : "لم تُحفظ نسخة بعد.") : "تحفظ حالات الشهر المعروض بملف. البيانات محفوظة أصلاً في النظام.";
   $("rsLbl").hidden = S.mode !== "local";
   show("installCard", !matchMedia("(display-mode: standalone)").matches && !navigator.standalone);
 }
 $("sSave").onclick = () => { local.data.settings = { dept: $("sDept").value.trim() || "صحة الكرخ", hosp: $("sHosp").value.trim() || "اليرموك التعليمي" }; local.persist(); S.hospitals[0] = { id: "local", name: local.data.settings.hosp, dept: local.data.settings.dept, wards: [] }; fillPlace(); toast("تم الحفظ"); };
 $("pwBtn").onclick = async () => { $("pwErr").textContent = ""; const v = $("pw1").value; if (v.length < 6) { $("pwErr").textContent = "6 أحرف على الأقل"; return; }
   try { await fb.auth.updatePassword(fb.au.currentUser, v); $("pw1").value = ""; toast("تغيّرت كلمة المرور"); } catch (e) { $("pwErr").textContent = errMsg(e); } };
-$("bkBtn").onclick = () => { const data = S.mode === "local" ? local.data : { month: S.month, entries: scoped() };
+$("bkBtn").onclick = () => { if (S.mode === "local") { local.data.lastBackup = Date.now(); local.persist(); renderAll(); } const data = S.mode === "local" ? local.data : { month: S.month, entries: scoped() };
   saveFile("نسخة الميرونيم " + new Date().toISOString().slice(0, 10) + ".json", new Blob([JSON.stringify(data, null, 1)], { type: "application/json" })); };
 $("rsIn").onchange = async () => { const f = $("rsIn").files[0]; if (!f) return;
   try { const o = JSON.parse(await f.text()); const inc = Array.isArray(o.entries) ? o.entries.filter(e => e && e.id && e.month) : [];

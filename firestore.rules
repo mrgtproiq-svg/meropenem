@@ -40,7 +40,9 @@ service cloud.firestore {
     }
     function validEntry(d, id) {
       return d.keys().hasOnly(['id', 'month', 'hospitalId', 'ward', 'createdBy', 'createdAt', 'updatedAt',
-                               'name', 'gender', 'age', 'dx', 'dose', 'freq', 'days', 'q1', 'q5', 'cs'])
+                               'name', 'gender', 'age', 'dx', 'dose', 'freq', 'days', 'q1', 'q5', 'cs', 'chg'])
+        && (!('chg' in d) || (d.chg is map && d.chg.keys().hasOnly(['day', 'dose', 'freq'])
+            && num(d.chg.day, 1, 1000) && d.chg.dose in ['500', '1000'] && d.chg.freq in ['1', '2', '3']))
         && d.keys().hasAll(['id', 'month', 'hospitalId', 'ward', 'createdBy', 'createdAt', 'updatedAt',
                             'name', 'gender', 'age', 'dx', 'dose', 'freq', 'days', 'q1', 'q5', 'cs'])
         && d.id == id

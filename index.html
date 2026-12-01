@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>موقف الميرونيم</title>
 <meta name="theme-color" content="#2346d6">
+<meta name="color-scheme" content="light only">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,10 +21,8 @@
    PICTURE: the form is the picture; the ledger shows vial totals large.
    COLOUR and TYPE: white paper, ink, cobalt #2346d6 app bar; IBM Plex Sans Arabic.
    LAYOUT: app bar, month strip, one column, bottom tab bar with safe areas. */
-:root{--bg:#f2f3f6;--card:#fff;--ink:#14161b;--mute:#5d6470;--line:#e0e3e9;--acc:#2346d6;--accd:#1a35a8;--accbg:#e9eeff;--bad:#b3261e;--good:#18794e;--warn:#9a6700;
+:root{color-scheme:light;--bg:#f2f3f6;--card:#fff;--ink:#14161b;--mute:#5d6470;--line:#e0e3e9;--acc:#2346d6;--accd:#1a35a8;--accbg:#e9eeff;--bad:#b3261e;--good:#18794e;--warn:#9a6700;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1115;--card:#1a1d23;--ink:#eceef2;--mute:#9aa1ad;--line:#2b3038;--acc:#8aa0ff;--accd:#2346d6;--accbg:#1f2747;--bad:#ff8a80;--good:#5fd19a;--warn:#f2c14e}}
-:root[data-theme=dark]{--bg:#0f1115;--card:#1a1d23;--ink:#eceef2;--mute:#9aa1ad;--line:#2b3038;--acc:#8aa0ff;--accd:#2346d6;--accbg:#1f2747;--bad:#ff8a80;--good:#5fd19a;--warn:#f2c14e}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",-apple-system,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
 [hidden]{display:none!important}
@@ -54,6 +53,12 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px;font-we
 .card>label.f:first-of-type,h2+label.f,.card>h2+div>label.f{margin-top:0}
 .in[aria-invalid=true]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .kb .tabs{display:none}.kb .savebar{bottom:0}
+.linkbtn{border:0;background:none;color:var(--acc);font:inherit;font-weight:500;padding:12px 0 2px;cursor:pointer}
+.chgbox{border:1px dashed var(--line);border-radius:14px;padding:12px;margin-top:8px;background:var(--bg)}
+.chips.dx{margin-top:10px}.chips.dx button{flex:0 1 auto;padding:0 12px;font-size:14px;white-space:nowrap}
+.tag.w{background:#fff4d6;color:#6b4a00;border-color:transparent;font-weight:500}
+.review{display:flex;width:100%;align-items:center;gap:8px;border:1px solid #f0d58a;background:#fff8e6;color:#6b4a00;border-radius:14px;padding:12px 14px;font:inherit;font-weight:500;margin-bottom:12px;cursor:pointer;text-align:start}
+.review[aria-pressed=true]{background:#6b4a00;color:#fff;border-color:#6b4a00}
 .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.chips button{flex:1 1 0;height:38px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-weight:500}
 .mwarn{background:#fff4d6;color:#6b4a00;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 .ent .m{cursor:pointer}
@@ -76,8 +81,6 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
 .qedit label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .btn{height:52px;border:0;border-radius:14px;font-weight:700;font-size:16px;cursor:pointer;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .pri{background:var(--acc);color:#fff}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pri,:root:not([data-theme=light]) .seg button[aria-pressed=true]{color:#0b0f1f}}
-:root[data-theme=dark] .pri,:root[data-theme=dark] .seg button[aria-pressed=true]{color:#0b0f1f}
 .pri:active{transform:scale(.99)}
 .sec{background:var(--accbg);color:var(--acc)}
 .ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
@@ -88,7 +91,7 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
 .chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;background:var(--accbg);color:var(--acc);font-size:14px;font-weight:500}
 /* save bar */
 .savebar{position:fixed;inset-inline:0;bottom:calc(64px + var(--sb));padding:10px 14px;background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:4}
-.savebar .btn{max-width:652px;margin:0 auto;display:flex;width:100%;box-shadow:0 8px 24px -8px rgba(35,70,214,.55)}
+.savebar{pointer-events:none}.savebar .btn{pointer-events:auto;max-width:652px;margin:0 auto;display:flex;width:100%;box-shadow:0 8px 24px -8px rgba(35,70,214,.55)}
 /* tabs */
 .tabs{position:fixed;inset-inline:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + var(--sb))}
 .tabs button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;height:52px;justify-content:center;font-size:12px;color:var(--mute);cursor:pointer;border-radius:12px}
@@ -140,15 +143,56 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
 .sheet{position:fixed;inset:0;z-index:30;background:rgba(10,12,20,.5);display:flex;align-items:flex-end;justify-content:center}
 .sheet .card{width:100%;max-width:480px;border-radius:20px 20px 0 0;margin:0;padding:20px 18px calc(20px + var(--sb))}
 .sheet .acts{display:flex;gap:8px;margin-top:16px}.sheet .acts .btn{flex:1}
-.splash{display:grid;place-items:center;min-height:100vh;color:var(--mute)}
+.splash{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;background:#fff;text-align:center;padding:24px}
+.splash .logo{width:84px;height:84px;border-radius:24px;margin:0 0 16px}
+.splash h1{font-size:24px;margin:0;color:var(--ink)}
+.splash .by{margin-top:44px;font-size:13px;color:var(--mute)}
+.splash .nm{font-size:16px;font-weight:700;color:var(--acc);margin-top:2px}
+.splash .msg{margin-top:28px;font-size:14px;color:var(--mute);min-height:20px}
+.splash .logo,.splash h1,.splash .by,.splash .nm{animation:sp .5s ease both}.splash .by,.splash .nm{animation-delay:.15s}
+@keyframes sp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.about{display:flex;gap:14px;align-items:center}
+.about .av{width:52px;height:52px;border-radius:14px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
+.about .k{font-size:12px;color:var(--mute)}.about .v{font-size:16px;font-weight:700}.about .s{font-size:13px;color:var(--mute)}
 .banner{background:var(--accbg);color:var(--acc);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}
 .banner.w,.mwarn{background:#fff4d6;color:#6b4a00}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mwarn{background:#3a2f12;color:#f2d48a}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* council v2.2 visual refinements */
+.appbar{padding:calc(8px + var(--st)) 14px 10px}.appbar h1{font-size:18px}.months{margin-top:8px}.months select{height:44px}
+.calc{border:1px solid #cdd8ff}
+.chips button{height:44px}.chips button[aria-pressed=true]{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:700}
+.stats{background:var(--card);border:1px solid var(--line);border-radius:16px;gap:0;overflow:hidden}
+.stat{border:0;border-radius:0}.stat+.stat{border-inline-start:1px solid var(--line)}
+.toast{z-index:40}
+.qedit summary{padding:12px 0;margin:-4px 0}
+.card h2{font-size:16px}label.f{font-size:13px;margin:16px 0 6px}
+.ent{align-items:center}
+.ent .qty{flex:none;text-align:center;min-width:60px}
+.ent .qty b{display:block;font-size:24px;line-height:1.05;color:var(--acc);font-variant-numeric:tabular-nums}
+.ent .qty span{font-size:12px;color:var(--mute)}
+.ent .a button{width:40px;height:40px;border:0;background:none;color:var(--mute)}
+.empty svg{width:44px;height:44px;color:#c3c8d4;display:block;margin:0 auto 8px}
+.empty .btn{margin-top:12px;height:44px}
+@media (min-width:900px){.tabs{max-width:680px;margin:0 auto;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0}}
+@media (min-width:1100px){
+ main,.appbar .top,.months{max-width:1180px}
+ main{display:grid;grid-template-columns:440px minmax(0,1fr);gap:20px;align-items:start;padding-bottom:40px}
+ body[data-tab=vEntry] #vList{display:block!important}
+ body[data-tab=vEntry] #vEntry{position:sticky;top:120px}
+ .savebar{position:static;background:none;padding:0;margin-top:4px}
+ .tabs{display:none}.kb .tabs{display:none}
+ .appbar .deskTabs{display:flex}
+ .toast{bottom:24px}
+ body[data-tab=vMe] main,body[data-tab=vAdmin] main{display:block;max-width:680px}
+}
+.deskTabs{display:none;gap:6px;margin-inline-start:8px}
+.deskTabs button{height:36px;padding:0 14px;border-radius:99px;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:14px;cursor:pointer}
+.deskTabs button[aria-current=page]{background:#fff;color:var(--accd);font-weight:700}
 </style>
 </head>
 <body>
-<div id="splash" class="splash">جاري التحميل…</div>
+<div id="splash" class="splash"><div class="logo" aria-hidden="true"></div><h1>موقف الميرونيم</h1><div class="by">من إعداد</div><div class="nm">الصيدلي السريري علي ثابت كاظم</div><div class="msg" id="splashMsg"></div></div>
 
 <!-- LOGIN -->
 <section id="login" class="screen auth" hidden>
@@ -193,6 +237,7 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
   <header class="appbar">
     <div class="top">
       <div style="flex:1"><h1 id="abT">موقف الميرونيم</h1><div class="who" id="abW"></div></div>
+      <nav class="deskTabs" id="deskTabs"><button type="button" data-tab="vEntry">إدخال وسجل</button><button type="button" data-tab="vMe">حسابي</button><button type="button" data-tab="vAdmin" id="dTabAdmin" hidden>الإدارة</button></nav>
       <span class="sync" id="sync"><i></i><span>متصل</span></span>
     </div>
     <div class="months"><select id="mSel" aria-label="الشهر"></select><select id="ySel" aria-label="السنة" style="flex:none;width:96px"></select></div>
@@ -203,7 +248,7 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
     <div id="vEntry">
       <div class="mwarn" id="mWarn" hidden></div>
       <div class="banner" id="editBanner" hidden>تعديل حالة محفوظة. <button type="button" id="cancelEdit" style="border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0">إلغاء</button></div>
-      <form id="frm" autocomplete="off">
+      <form id="frm" autocomplete="off" novalidate>
         <div class="card" id="placeCard" hidden>
           <h2>الموقع</h2>
           <div id="hospWrap"><label class="f" for="fHosp">المستشفى</label><select class="in" id="fHosp"></select></div>
@@ -219,6 +264,7 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
             <div><label class="f" for="fAge">العمر</label><input class="in" type="number" id="fAge" inputmode="numeric" min="0" max="120" enterkeyhint="next"></div>
             <div><label class="f" for="fDx">التشخيص</label><input class="in" id="fDx" list="dxList" dir="auto" enterkeyhint="next" style="padding-inline-end:36px"></div>
           </div>
+          <div class="chips dx" id="dxChips"></div>
           <datalist id="dxList"></datalist>
         </div>
         <div class="card">
@@ -230,6 +276,16 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
           <label class="f" for="fDays">فترة الرقود (يوم)</label>
           <div class="step"><button type="button" id="dMinus" aria-label="أنقص يوم">−</button><input class="in" type="number" id="fDays" inputmode="numeric" min="1" enterkeyhint="done"><button type="button" id="dPlus" aria-label="زد يوم">+</button></div>
           <div class="chips" id="dChips"><button type="button">3</button><button type="button">5</button><button type="button">7</button><button type="button">10</button><button type="button">14</button></div>
+          <button type="button" class="linkbtn" id="chgTog">+ تغيير جرعة خلال الرقود</button>
+          <div class="chgbox" id="chgBox" hidden>
+            <label class="f" for="fChgDay">تغيّرت الجرعة بعد يوم</label>
+            <div class="step"><button type="button" id="cMinus" aria-label="أنقص">−</button><input class="in" type="number" id="fChgDay" inputmode="numeric" min="1"><button type="button" id="cPlus" aria-label="زد">+</button></div>
+            <label class="f">الجرعة الجديدة</label>
+            <div class="seg" data-k="chgDose"><button type="button" data-v="500" dir="ltr">500 mg</button><button type="button" data-v="1000" dir="ltr">1 g</button></div>
+            <label class="f">التكرار الجديد</label>
+            <div class="seg" data-k="chgFreq"><button type="button" data-v="1" dir="ltr">1×1</button><button type="button" data-v="2" dir="ltr">1×2</button><button type="button" data-v="3" dir="ltr">1×3</button></div>
+            <button type="button" class="linkbtn" id="chgDel" style="color:var(--bad)">إلغاء تغيير الجرعة</button>
+          </div>
           <label class="f">فحص الحساسية</label>
           <div class="seg" data-k="cs"><button type="button" data-v="نعم">نعم</button><button type="button" data-v="لا">لا</button></div>
         </div>
@@ -257,11 +313,11 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
         <div class="stat a"><b id="s1">0</b><span>فيال 1g</span></div>
         <div class="stat a"><b id="s5">0</b><span>فيال 500mg</span></div>
       </div>
+      <button type="button" class="review" id="reviewBtn" hidden></button>
+      <div class="mwarn" id="bkWarn" hidden></div>
       <div class="card" id="wardSum" hidden><h2>حسب الردهة</h2><div id="wardRows"></div></div>
-      <div class="card">
-        <div class="exp"><button class="btn pri" type="button" id="expBtn">تصدير Excel</button><button class="btn sec" type="button" id="shareBtn" hidden>مشاركة</button></div>
-        <div class="note" id="expNote">يُصدَّر الملف وفق استمارة وزارة الصحة.</div>
-      </div>
+      <div class="exp" style="margin-bottom:6px"><button class="btn pri" type="button" id="expBtn">تصدير Excel</button><button class="btn sec" type="button" id="shareBtn" hidden style="flex:0 0 auto">حفظ فقط</button></div>
+      <div class="note" id="expNote" style="margin:0 0 12px;text-align:center">يُصدَّر الملف وفق استمارة وزارة الصحة.</div>
       <div class="card"><h2 id="listH">الحالات</h2>
         <input class="in" id="q" dir="auto" placeholder="بحث بالاسم أو التشخيص" style="margin-bottom:12px;height:44px">
         <div id="list"></div></div>
@@ -322,7 +378,7 @@ textarea.in{height:auto;min-height:96px;padding:10px 14px}
         <button class="btn pri w" type="button" id="instBtn" style="margin-top:12px" hidden>تثبيت الآن</button>
       </div>
       <button class="btn dang w" type="button" id="outBtn" hidden>تسجيل خروج</button>
-      <div class="note" style="text-align:center;margin-top:14px">الإصدار 2.1</div>
+      <div class="card about" style="margin-top:12px"><div class="av" aria-hidden="true">ع</div><div><div class="k">تصميم وإعداد</div><div class="v">الصيدلي السريري علي ثابت كاظم</div><div class="s">مستشفى اليرموك التعليمي · الإصدار 2.3</div></div></div>
     </div>
   </main>
 
